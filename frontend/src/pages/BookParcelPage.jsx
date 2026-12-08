@@ -1,31 +1,98 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext.jsx';
+import { apiFetch } from '../utils/api.js';
 import { calculateParcelCharge } from '../utils/charge.js';
 
-const DEFAULT_HUBS = [
-  { _id: 'hub-anand', name: 'Anand Central Hub', city: 'Anand', isOperational: true },
-  { _id: 'hub-ahmedabad', name: 'Ahmedabad West Hub', city: 'Ahmedabad', isOperational: true },
-  { _id: 'hub-vadodara', name: 'Vadodara South Hub', city: 'Vadodara', isOperational: false }
-];
-
 export default function BookParcelPage() {
-  const [originHubId, setOriginHubId] = useState(DEFAULT_HUBS[0]._id);
+  const { token, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const [hubs, setHubs] = useState([]);
+  const [hubsLoading, setHubsLoading] = useState(true);
+  const [originHubId, setOriginHubId] = useState('');
   const [destinationCity, setDestinationCity] = useState('');
   const [weightKg, setWeightKg] = useState('1');
   const [serviceType, setServiceType] = useState('standard');
-  const [confirmation, setConfirmation] = useState('');
+
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState('');
+  const [bookedParcel, setBookedParcel] = useState(null);
 
   // Derived directly during render from weightKg and serviceType (not stored in state)
   const estimatedCharge = calculateParcelCharge(weightKg, serviceType);
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    if (!destinationCity.trim()) return;
+  useEffect(() => {
+    let ignore = false;
 
-    const previewTrackingId = `SP${Date.now().toString().slice(-6)}`;
-    setConfirmation(
-      `Parcel booked for ${destinationCity.trim()} (Tracking ID: ${previewTrackingId}, Charge: ₹${estimatedCharge})`
-    );
-    setDestinationCity('');
+    async function fetchHubs() {
+      setHubsLoading(true);
+      try {
+        const { response, data } = await apiFetch('/hubs');
+        if (!response.ok) {
+          throw new Error(data.message || 'Failed to load hubs.');
+        }
+        const hubList = Array.isArray(data) ? data : data.hubs || data.data || [];
+        if (!ignore) {
+          setHubs(hubList);
+          const firstOperational = hubList.find((h) => h.isOperational) || hubList[0];
+          if (firstOperational) {
+            setOriginHubId(firstOperational._id);
+          }
+        }
+      } catch (err) {
+        if (!ignore) {
+          setError(err.message || 'Unable to load hubs from the server.');
+        }
+      } finally {
+        if (!ignore) {
+          setHubsLoading(false);
+        }
+      }
+    }
+
+    fetchHubs();
+    return () => {
+      ignore = true;
+    };
+  }, []);
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setError('');
+    setBookedParcel(null);
+    setSubmitting(true);
+
+    try {
+      const { response, data } = await apiFetch('/parcels', {
+        method: 'POST',
+        token,
+        body: {
+          originHubId,
+          destinationCity: destinationCity.trim(),
+          weightKg: Number(weightKg),
+          serviceType
+        }
+      });
+
+      if (response.status === 401) {
+        logout();
+        navigate('/', { replace: true });
+        return;
+      }
+
+      if (!response.ok) {
+        throw new Error(data.message || 'Failed to book parcel.');
+      }
+
+      const parcel = data.parcel || data.data || data;
+      setBookedParcel(parcel);
+      setDestinationCity('');
+    } catch (err) {
+      setError(err.message || 'Unable to book parcel. Please try again.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -36,7 +103,13 @@ export default function BookParcelPage() {
           Enter shipment details below to calculate your rate and create a booking.
         </p>
 
-        {confirmation && <p className="alert alert-success">{confirmation}</p>}
+        {error && <p className="alert alert-error">{error}</p>}
+        {bookedParcel && (
+          <div className="alert alert-success">
+            Parcel booked successfully! Tracking ID:{' '}
+            <strong>{bookedParcel.trackingId}</strong> (Charge: ₹{bookedParcel.charge})
+          </div>
+        )}
 
         <form onSubmit={handleSubmit} className="form-stack">
           <label className="form-field">
@@ -44,13 +117,21 @@ export default function BookParcelPage() {
             <select
               value={originHubId}
               onChange={(e) => setOriginHubId(e.target.value)}
+              disabled={hubsLoading || hubs.length === 0}
               required
             >
-              {DEFAULT_HUBS.map((hub) => (
-                <option key={hub._id} value={hub._id} disabled={!hub.isOperational}>
-                  {hub.name} ({hub.city}){!hub.isOperational ? ' — Offline' : ''}
-                </option>
-              ))}
+              {hubsLoading ? (
+                <option value="">Loading hubs…</option>
+              ) : hubs.length === 0 ? (
+                <option value="">No hubs available</option>
+              ) : (
+                hubs.map((hub) => (
+                  <option key={hub._id} value={hub._id}>
+                    {hub.name} ({hub.city})
+                    {!hub.isOperational ? ' — Non-operational' : ''}
+                  </option>
+                ))
+              )}
             </select>
           </label>
 
@@ -93,8 +174,12 @@ export default function BookParcelPage() {
             Estimated charge: <strong>₹{estimatedCharge}</strong>
           </div>
 
-          <button type="submit" className="btn btn-primary">
-            Confirm Booking
+          <button
+            type="submit"
+            className="btn btn-primary"
+            disabled={submitting || hubsLoading || !originHubId}
+          >
+            {submitting ? 'Booking parcel…' : 'Confirm Booking'}
           </button>
         </form>
       </div>

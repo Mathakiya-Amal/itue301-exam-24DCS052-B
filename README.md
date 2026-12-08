@@ -17,6 +17,7 @@ Ensure MongoDB is running locally on `mongodb://localhost:27017/` (e.g., via Mon
 cd backend
 cp .env.example .env   # configure MONGO_URI, JWT_SECRET, PORT
 npm install
+npm run seed           # seeds 3 hubs (including 1 non-operational hub)
 npm start              # runs: node server.js
 ```
 > The Express server listens on `PORT` (default `5000`) and exposes endpoints under `/api/v1/`.

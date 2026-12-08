@@ -1,6 +1,7 @@
+const Hub = require('../models/Hub');
 const Parcel = require('../models/Parcel');
 
-const STATUS_FLOW = ['booked', 'in-transit', 'out-for-delivery', 'delivered'];
+const FLOW = ['booked', 'in-transit', 'out-for-delivery', 'delivered'];
 
 function computeCharge(weightKg, serviceType) {
   const base = 50 + 20 * weightKg;
@@ -15,20 +16,46 @@ function generateTrackingId() {
 
 /**
  * POST /api/v1/parcels
- * Books a new parcel for the authenticated customer.
+ * Validates operational origin hub, computes server-side charge,
+ * generates a unique trackingId, and creates the parcel.
  */
 async function createParcel(req, res, next) {
   try {
     const { originHubId, destinationCity, weightKg, serviceType } = req.body;
 
+    if (!originHubId) {
+      return res.status(400).json({
+        success: false,
+        message: 'originHubId is required'
+      });
+    }
+
+    const hub = await Hub.findById(originHubId);
+    if (!hub) {
+      return res.status(400).json({
+        success: false,
+        message: 'Origin hub does not exist'
+      });
+    }
+
+    if (!hub.isOperational) {
+      return res.status(400).json({
+        success: false,
+        message: 'Selected origin hub is not operational'
+      });
+    }
+
+    // Ignore any client-sent charge; compute strictly on the server
+    const charge = computeCharge(weightKg, serviceType);
+
     const parcel = await Parcel.create({
       trackingId: generateTrackingId(),
       customerId: req.user.id,
-      originHubId,
+      originHubId: hub._id,
       destinationCity: destinationCity.trim(),
       weightKg,
       serviceType,
-      charge: computeCharge(weightKg, serviceType),
+      charge,
       status: 'booked'
     });
 
@@ -43,11 +70,15 @@ async function createParcel(req, res, next) {
 
 /**
  * GET /api/v1/parcels/my
- * Lists parcels belonging to the authenticated customer, newest first.
+ * Lists parcels belonging to the authenticated customer, newest first,
+ * with originHubId populated (name, city).
  */
 async function getMyParcels(req, res, next) {
   try {
-    const parcels = await Parcel.find({ customerId: req.user.id }).sort({ createdAt: -1 });
+    const parcels = await Parcel.find({ customerId: req.user.id })
+      .sort({ createdAt: -1 })
+      .populate('originHubId', 'name city');
+
     return res.status(200).json({
       success: true,
       parcels
@@ -59,7 +90,7 @@ async function getMyParcels(req, res, next) {
 
 /**
  * PATCH /api/v1/parcels/:id/cancel
- * Cancels the parcel if owned by req.user.id.
+ * Cancels a parcel only if owned by req.user.id and currently in 'booked' status.
  */
 async function cancelParcel(req, res, next) {
   try {
@@ -81,7 +112,7 @@ async function cancelParcel(req, res, next) {
     if (parcel.status !== 'booked') {
       return res.status(400).json({
         success: false,
-        message: `Cannot cancel parcel in '${parcel.status}' status`
+        message: `Only booked parcels can be cancelled (current status: '${parcel.status}')`
       });
     }
 
@@ -99,7 +130,8 @@ async function cancelParcel(req, res, next) {
 
 /**
  * PATCH /api/v1/parcels/:id/status
- * Advances a parcel to the next status in STATUS_FLOW (Agent only).
+ * Advances parcel status strictly one step forward along FLOW:
+ * booked -> in-transit -> out-for-delivery -> delivered.
  */
 async function advanceParcelStatus(req, res, next) {
   try {
@@ -111,15 +143,26 @@ async function advanceParcelStatus(req, res, next) {
       });
     }
 
-    const currentIdx = STATUS_FLOW.indexOf(parcel.status);
-    if (currentIdx === -1 || currentIdx >= STATUS_FLOW.length - 1) {
+    const currentIndex = FLOW.indexOf(parcel.status);
+    if (currentIndex === -1 || currentIndex >= FLOW.length - 1) {
       return res.status(400).json({
         success: false,
         message: `Cannot advance parcel from '${parcel.status}' status`
       });
     }
 
-    parcel.status = STATUS_FLOW[currentIdx + 1];
+    const expectedNextStatus = FLOW[currentIndex + 1];
+    if (req.body && req.body.status !== undefined) {
+      const requestedIndex = FLOW.indexOf(req.body.status);
+      if (requestedIndex !== currentIndex + 1) {
+        return res.status(400).json({
+          success: false,
+          message: `Invalid status transition from '${parcel.status}' to '${req.body.status}'. Next allowed status is '${expectedNextStatus}'.`
+        });
+      }
+    }
+
+    parcel.status = expectedNextStatus;
     await parcel.save();
 
     return res.status(200).json({

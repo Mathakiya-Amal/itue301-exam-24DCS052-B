@@ -17,10 +17,19 @@ Ensure MongoDB is running locally on `mongodb://localhost:27017/` (e.g., via Mon
 cd backend
 cp .env.example .env   # configure MONGO_URI, JWT_SECRET, PORT
 npm install
-npm run seed           # seeds 3 hubs (including 1 non-operational hub)
+npm run seed           # seeds hubs (1 non-operational), 3 role accounts, and sample parcels
 npm start              # runs: node server.js
 ```
 > The Express server listens on `PORT` (default `5000`) and exposes endpoints under `/api/v1/`.
+
+### Seeded Database Collections & Test Accounts
+MongoDB database `swiftparcel` contains the three collections (`customers`, `hubs`, `parcels`):
+
+| Role | Email | Password |
+| --- | --- | --- |
+| `customer` | `customer@swiftparcel.com` | `Customer@123` |
+| `agent` | `agent@swiftparcel.com` | `Agent@123` |
+| `admin` | `admin@swiftparcel.com` | `Admin@123` |
 
 ### 3. Frontend Setup
 ```bash

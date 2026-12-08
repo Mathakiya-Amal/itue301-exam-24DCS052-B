@@ -10,10 +10,16 @@ ITUE301 · Open-Book Practical Examination (Set A) · CSPIT, CHARUSAT
 ## Setup & Run Instructions
 
 ### 1. MongoDB Setup
-Ensure MongoDB is running locally on `mongodb://localhost:27017/`.
+Ensure MongoDB is running locally on `mongodb://localhost:27017/` (e.g., via MongoDB Compass or the `mongod` service).
 
 ### 2. Backend Setup
-> To be added in Task 3–5.
+```bash
+cd backend
+cp .env.example .env   # configure MONGO_URI, JWT_SECRET, PORT
+npm install
+npm start              # runs: node server.js
+```
+> The Express server listens on `PORT` (default `5000`) and exposes endpoints under `/api/v1/`.
 
 ### 3. Frontend Setup
 ```bash
@@ -34,6 +40,11 @@ npm run dev
 
 > Note: Wrapping `AgentPanel` in `React.lazy(() => import('./pages/AgentPanel.jsx'))` and `<Suspense>` splits `AgentPanel` out into its own `AgentPanel-CMuWi671.js` chunk so customer routes (`/`, `/book`, `/my-parcels`) do not download agent UI code until `/agent` is navigated to.
 
-- Richardson Maturity Model level (Task 3): *Pending*
+### Task 3: Richardson Maturity Model Level
+
+**Level 2 (HTTP Verbs & Status Codes over Resource URIs)**
+
+The API exposes distinct resource-oriented endpoints (`/api/v1/auth/...`, `/api/v1/hubs`, `/api/v1/parcels/...`) and uses standard HTTP methods (`GET`, `POST`, `PATCH`) along with semantic HTTP status codes (`200`, `201`, `400`, `401`, `403`, `404`, `409`, `500`) to represent operation outcomes. It does not embed hypermedia control links (HATEOAS) in JSON responses, so it stops at Level 2 rather than Level 3.
+
 - Cache response-time table (Task 5): *Pending*
 - Scaling analysis (Task 5): *Pending*

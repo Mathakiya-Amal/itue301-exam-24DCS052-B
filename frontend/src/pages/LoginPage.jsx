@@ -3,13 +3,6 @@ import { Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { apiFetch } from '../utils/api.js';
 
-const DEMO_ACCOUNTS = [
-  { label: 'Customer (Aarav)', email: 'customer@swiftparcel.com', password: 'Customer@123', badge: 'customer' },
-  { label: 'Agent 1 (Riya)', email: 'agent@swiftparcel.com', password: 'Agent@123', badge: 'agent' },
-  { label: 'Agent 2 (Karan)', email: 'agent2@swiftparcel.com', password: 'Agent@123', badge: 'agent' },
-  { label: 'Admin (Vikram)', email: 'admin@swiftparcel.com', password: 'Admin@123', badge: 'admin' }
-];
-
 function getLandingRoute(role) {
   if (role === 'admin') return '/admin';
   if (role === 'agent') return '/agent';
@@ -33,16 +26,39 @@ export default function LoginPage() {
     return <Navigate to={getLandingRoute(role)} replace />;
   }
 
-  const performLogin = async (loginEmail, loginPassword) => {
+  const handleSubmit = async (e) => {
+    e.preventDefault();
     setError('');
     setInfo('');
     setLoading(true);
+
     try {
+      if (mode === 'register') {
+        const { response, data } = await apiFetch('/auth/register', {
+          method: 'POST',
+          body: {
+            name: name.trim(),
+            email: email.trim(),
+            password,
+            phone: phone.trim()
+          }
+        });
+
+        if (!response.ok) {
+          throw new Error(data.message || 'Registration failed.');
+        }
+
+        setInfo('Account registered! Please sign in with your credentials.');
+        setMode('login');
+        setPassword('');
+        return;
+      }
+
       const { response, data } = await apiFetch('/auth/login', {
         method: 'POST',
         body: {
-          email: loginEmail.trim(),
-          password: loginPassword
+          email: email.trim(),
+          password
         }
       });
 
@@ -65,50 +81,6 @@ export default function LoginPage() {
     }
   };
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-
-    if (mode === 'login') {
-      await performLogin(email, password);
-      return;
-    }
-
-    setError('');
-    setInfo('');
-    setLoading(true);
-
-    try {
-      const { response, data } = await apiFetch('/auth/register', {
-        method: 'POST',
-        body: {
-          name: name.trim(),
-          email: email.trim(),
-          password,
-          phone: phone.trim()
-        }
-      });
-
-      if (!response.ok) {
-        throw new Error(data.message || 'Registration failed.');
-      }
-
-      setInfo('Account registered! Please sign in with your credentials.');
-      setMode('login');
-      setPassword('');
-    } catch (err) {
-      setError(err.message || 'Unable to register account.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleQuickLogin = (account) => {
-    setMode('login');
-    setEmail(account.email);
-    setPassword(account.password);
-    performLogin(account.email, account.password);
-  };
-
   return (
     <section className="page-container auth-layout">
       <div className="auth-hero">
@@ -119,31 +91,13 @@ export default function LoginPage() {
           their assigned runs without collisions, and admins oversee every hub,
           agent, and parcel from one command center.
         </p>
-
-        <div className="demo-box">
-          <h3>Quick Role Sign-In</h3>
-          <div className="demo-grid">
-            {DEMO_ACCOUNTS.map((acc) => (
-              <button
-                key={acc.email}
-                type="button"
-                className="demo-btn"
-                disabled={loading}
-                onClick={() => handleQuickLogin(acc)}
-              >
-                <span className="demo-btn__title">{acc.label}</span>
-                <span className={`role-badge role-badge--${acc.badge}`}>{acc.badge}</span>
-              </button>
-            ))}
-          </div>
-        </div>
       </div>
 
       <div className="card auth-card">
         <h2>{mode === 'login' ? 'Sign in to SwiftParcel' : 'Create Customer Account'}</h2>
         <p className="muted">
           {mode === 'login'
-            ? 'Enter your credentials or choose a demo role.'
+            ? 'Enter your email and password to continue.'
             : 'Register as a new SwiftParcel customer.'}
         </p>
 

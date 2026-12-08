@@ -47,9 +47,9 @@ npm run dev
 | Build State | Main JS Bundle | Gzip Size | Separate `AgentPanel` Chunk |
 | --- | --- | --- | --- |
 | Before lazy loading (Task 1 eager import, 40 modules) | `dist/assets/index-CO4eVAya.js` (`174.55 kB`) | `56.70 kB` | None (bundled in main chunk) |
-| After lazy loading (`React.lazy` + `Suspense`, 43 modules) | `dist/assets/index-Cx0Zy0Fs.js` (`199.95 kB`) | `62.34 kB` | `dist/assets/AgentPanel-7jXfv3_i.js` (`7.15 kB`, gzip `2.38 kB`) |
+| After lazy loading (`React.lazy` + `Suspense`, 43 modules) | `dist/assets/index-dpD3-edn.js` (`198.96 kB`) | `62.09 kB` | `dist/assets/AgentPanel-9cvWXn_o.js` (`7.15 kB`, gzip `2.38 kB`) |
 
-> Note: Wrapping `AgentPanel` in `React.lazy(() => import('./pages/AgentPanel.jsx'))` and `<Suspense>` splits `AgentPanel` out into its own `AgentPanel-7jXfv3_i.js` chunk so customer routes (`/`, `/book`, `/my-parcels`) do not download agent UI code until `/agent` is navigated to.
+> Note: Wrapping `AgentPanel` in `React.lazy(() => import('./pages/AgentPanel.jsx'))` and `<Suspense>` splits `AgentPanel` out into its own `AgentPanel-9cvWXn_o.js` chunk so customer routes (`/`, `/book`, `/my-parcels`) do not download agent UI code until `/agent` is navigated to.
 
 ### Task 3: Richardson Maturity Model Level
 

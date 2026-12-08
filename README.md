@@ -47,5 +47,19 @@ npm run dev
 
 The API exposes distinct resource-oriented endpoints (`/api/v1/auth/...`, `/api/v1/hubs`, `/api/v1/parcels/...`) and uses standard HTTP methods (`GET`, `POST`, `PATCH`) along with semantic HTTP status codes (`200`, `201`, `400`, `401`, `403`, `404`, `409`, `500`) to represent operation outcomes. It does not embed hypermedia control links (HATEOAS) in JSON responses, so it stops at Level 2 rather than Level 3.
 
-- Cache response-time table (Task 5): *Pending*
-- Scaling analysis (Task 5): *Pending*
+### Task 5: Cache Response-Time Comparison (`GET /api/v1/hubs`)
+
+Measured against local MongoDB (`mongodb://localhost:27017/swiftparcel`) across 3 cache `MISS` requests (after cache invalidation via `PATCH /api/v1/hubs/:id`) and 3 `HIT` requests:
+
+| Request # | `X-Cache: MISS` (ms) | `X-Cache: HIT` (ms) |
+| --- | --- | --- |
+| 1 | 47.98 ms | 5.26 ms |
+| 2 | 3.89 ms | 2.59 ms |
+| 3 | 4.10 ms | 2.09 ms |
+| **Average** | **18.66 ms** | **3.31 ms** |
+
+**Interpretation:** Cache `HIT` responses are roughly 5–6× faster on average (3.31 ms vs 18.66 ms) because `node-cache` serves the serialized hub list directly from RAM without performing a MongoDB network round-trip and query execution.
+
+### Task 5: Multi-Instance Scaling Analysis
+
+When running 3 SwiftParcel backend instances behind a load balancer, an in-memory `node-cache` becomes inconsistent across instances (invalidating `'hubs:all'` on Instance A leaves stale hub data cached on Instances B and C until TTL expiry), and an in-process `EventEmitter` ties background notification work to a single Node process (if an instance restarts or crashes before the 2-second job finishes, the event is lost, and scaling consumers independently is impossible). To preserve stateless service design—where any instance can handle any request identically without holding local state—replace `node-cache` with an external distributed cache such as **Redis** (so cache reads and invalidations are shared across all instances), and replace the in-process `EventEmitter` with a durable message broker / job queue such as **BullMQ (Redis)**, **RabbitMQ**, or **Kafka** processed by dedicated worker services.

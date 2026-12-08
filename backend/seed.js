@@ -42,6 +42,13 @@ const SAMPLE_USERS = [
     role: 'agent'
   },
   {
+    name: 'Karan Verma',
+    email: 'agent2@swiftparcel.com',
+    passwordPlain: 'Agent@123',
+    phone: '9876505678',
+    role: 'agent'
+  },
+  {
     name: 'Vikram Mehta',
     email: 'admin@swiftparcel.com',
     passwordPlain: 'Admin@123',
@@ -55,7 +62,6 @@ async function seedDatabase() {
     await mongoose.connect(process.env.MONGO_URI);
     console.log('Connected to MongoDB for seeding...');
 
-    // 1. Seed Hubs
     for (const hubData of SAMPLE_HUBS) {
       await Hub.findOneAndUpdate(
         { name: hubData.name, pincode: hubData.pincode },
@@ -64,7 +70,6 @@ async function seedDatabase() {
       );
     }
 
-    // 2. Seed Users (Customer, Agent, Admin)
     for (const userData of SAMPLE_USERS) {
       const hashedPassword = await bcrypt.hash(userData.passwordPlain, 10);
       await Customer.findOneAndUpdate(
@@ -82,17 +87,19 @@ async function seedDatabase() {
       );
     }
 
-    // 3. Seed Sample Parcels for the default customer
     const customer = await Customer.findOne({ email: 'customer@swiftparcel.com' });
+    const agent1 = await Customer.findOne({ email: 'agent@swiftparcel.com' });
+    const agent2 = await Customer.findOne({ email: 'agent2@swiftparcel.com' });
     const anandHub = await Hub.findOne({ name: 'Anand Central Hub' });
     const ahmedabadHub = await Hub.findOne({ name: 'Ahmedabad West Hub' });
 
-    if (customer && anandHub && ahmedabadHub) {
+    if (customer && agent1 && agent2 && anandHub && ahmedabadHub) {
       const sampleParcels = [
         {
           trackingId: 'SP20260001',
           customerId: customer._id,
           originHubId: anandHub._id,
+          assignedAgentId: agent1._id,
           destinationCity: 'Surat',
           weightKg: 2,
           serviceType: 'express',
@@ -103,11 +110,23 @@ async function seedDatabase() {
           trackingId: 'SP20260002',
           customerId: customer._id,
           originHubId: ahmedabadHub._id,
+          assignedAgentId: agent2._id,
           destinationCity: 'Rajkot',
           weightKg: 4,
           serviceType: 'standard',
           charge: 130,
           status: 'in-transit'
+        },
+        {
+          trackingId: 'SP20260003',
+          customerId: customer._id,
+          originHubId: anandHub._id,
+          assignedAgentId: agent1._id,
+          destinationCity: 'Bharuch',
+          weightKg: 1.5,
+          serviceType: 'express',
+          charge: 120,
+          status: 'out-for-delivery'
         }
       ];
 
@@ -118,23 +137,34 @@ async function seedDatabase() {
           { upsert: true, new: true, runValidators: true }
         );
       }
+
+      // Ensure any previously seeded parcels without an agent get assigned
+      await Parcel.updateMany(
+        { assignedAgentId: null },
+        { $set: { assignedAgentId: agent1._id } }
+      );
+      await Parcel.updateOne(
+        { trackingId: 'SP20260002' },
+        { $set: { assignedAgentId: agent2._id } }
+      );
     }
 
     const [hubs, users, parcels] = await Promise.all([
       Hub.find().sort({ name: 1 }),
       Customer.find().sort({ role: 1 }),
-      Parcel.find().sort({ createdAt: -1 })
+      Parcel.find().populate('assignedAgentId', 'name email').sort({ createdAt: -1 })
     ]);
 
-    console.log(`Seed complete -> Hubs: ${hubs.length}, Customers/Users: ${users.length}, Parcels: ${parcels.length}`);
+    console.log(
+      `Seed complete -> Hubs: ${hubs.length}, Users: ${users.length}, Parcels: ${parcels.length}`
+    );
     users.forEach((u) => {
-      console.log(`User: ${u.email} | role=${u.role} | _id=${u._id}`);
-    });
-    hubs.forEach((h) => {
-      console.log(`Hub: ${h.name} (${h.city}, ${h.pincode}) | operational=${h.isOperational} | _id=${h._id}`);
+      console.log(`User: ${u.email} | name=${u.name} | role=${u.role}`);
     });
     parcels.forEach((p) => {
-      console.log(`Parcel: ${p.trackingId} | dest=${p.destinationCity} | status=${p.status} | charge=₹${p.charge}`);
+      console.log(
+        `Parcel: ${p.trackingId} | dest=${p.destinationCity} | status=${p.status} | agent=${p.assignedAgentId?.name || 'Unassigned'}`
+      );
     });
   } catch (err) {
     console.error('Seed failed:', err.message);

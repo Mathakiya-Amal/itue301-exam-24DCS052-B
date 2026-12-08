@@ -6,6 +6,7 @@ import ProtectedRoute from './components/ProtectedRoute.jsx';
 import LoginPage from './pages/LoginPage.jsx';
 import BookParcelPage from './pages/BookParcelPage.jsx';
 import MyParcelsPage from './pages/MyParcelsPage.jsx';
+import AdminDashboard from './pages/AdminDashboard.jsx';
 
 const AgentPanel = lazy(() => import('./pages/AgentPanel.jsx'));
 
@@ -21,7 +22,7 @@ export default function App() {
               <Route
                 path="/book"
                 element={
-                  <ProtectedRoute>
+                  <ProtectedRoute allowedRoles={['customer', 'admin']}>
                     <BookParcelPage />
                   </ProtectedRoute>
                 }
@@ -29,7 +30,7 @@ export default function App() {
               <Route
                 path="/my-parcels"
                 element={
-                  <ProtectedRoute>
+                  <ProtectedRoute allowedRoles={['customer', 'admin']}>
                     <MyParcelsPage />
                   </ProtectedRoute>
                 }
@@ -37,7 +38,7 @@ export default function App() {
               <Route
                 path="/agent"
                 element={
-                  <ProtectedRoute requiredRole="agent">
+                  <ProtectedRoute allowedRoles={['agent', 'admin']}>
                     <Suspense
                       fallback={
                         <div className="page-container">
@@ -49,6 +50,14 @@ export default function App() {
                     >
                       <AgentPanel />
                     </Suspense>
+                  </ProtectedRoute>
+                }
+              />
+              <Route
+                path="/admin"
+                element={
+                  <ProtectedRoute requiredRole="admin">
+                    <AdminDashboard />
                   </ProtectedRoute>
                 }
               />

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext.jsx';
 import { apiFetch } from '../utils/api.js';
 import { calculateParcelCharge } from '../utils/charge.js';
@@ -98,16 +98,28 @@ export default function BookParcelPage() {
   return (
     <section className="page-container">
       <div className="card form-card">
+        <div className="section-tag">New Shipment</div>
         <h1>Book a Parcel</h1>
         <p className="muted">
-          Enter shipment details below to calculate your rate and create a booking.
+          Choose an operational hub, destination, and service tier. Rate updates live as you type.
         </p>
 
         {error && <p className="alert alert-error">{error}</p>}
         {bookedParcel && (
           <div className="alert alert-success">
-            Parcel booked successfully! Tracking ID:{' '}
-            <strong>{bookedParcel.trackingId}</strong> (Charge: ₹{bookedParcel.charge})
+            <div>
+              Parcel booked successfully! Tracking ID:{' '}
+              <strong>{bookedParcel.trackingId}</strong> — Charge:{' '}
+              <strong>₹{bookedParcel.charge}</strong>
+              {bookedParcel.assignedAgentId?.name && (
+                <span> · Assigned Agent: <strong>{bookedParcel.assignedAgentId.name}</strong></span>
+              )}
+            </div>
+            <div style={{ marginTop: '0.5rem' }}>
+              <Link to="/my-parcels" className="btn-link">
+                View in My Parcels →
+              </Link>
+            </div>
           </div>
         )}
 
@@ -146,37 +158,45 @@ export default function BookParcelPage() {
             />
           </label>
 
-          <label className="form-field">
-            <span>Weight (kg)</span>
-            <input
-              type="number"
-              min="0.1"
-              max="30"
-              step="0.1"
-              value={weightKg}
-              onChange={(e) => setWeightKg(e.target.value)}
-              required
-            />
-          </label>
+          <div className="form-row-2">
+            <label className="form-field">
+              <span>Weight (kg)</span>
+              <input
+                type="number"
+                min="0.1"
+                max="30"
+                step="0.1"
+                value={weightKg}
+                onChange={(e) => setWeightKg(e.target.value)}
+                required
+              />
+            </label>
 
-          <label className="form-field">
-            <span>Service Type</span>
-            <select
-              value={serviceType}
-              onChange={(e) => setServiceType(e.target.value)}
-            >
-              <option value="standard">Standard (₹50 + ₹20/kg)</option>
-              <option value="express">Express (1.5× Standard)</option>
-            </select>
-          </label>
+            <label className="form-field">
+              <span>Service Type</span>
+              <select
+                value={serviceType}
+                onChange={(e) => setServiceType(e.target.value)}
+              >
+                <option value="standard">Standard (₹50 + ₹20/kg)</option>
+                <option value="express">Express (1.5× Standard)</option>
+              </select>
+            </label>
+          </div>
 
           <div className="estimate-banner">
-            Estimated charge: <strong>₹{estimatedCharge}</strong>
+            <div>
+              <span>Estimated charge: <strong>₹{estimatedCharge}</strong></span>
+              <div className="estimate-sub">
+                Formula: (₹50 base + ₹20 × {Number(weightKg) || 0} kg)
+                {serviceType === 'express' ? ' × 1.5 Express' : ' Standard'}
+              </div>
+            </div>
           </div>
 
           <button
             type="submit"
-            className="btn btn-primary"
+            className="btn btn-primary btn-block"
             disabled={submitting || hubsLoading || !originHubId}
           >
             {submitting ? 'Booking parcel…' : 'Confirm Booking'}

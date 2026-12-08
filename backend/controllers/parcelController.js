@@ -19,7 +19,7 @@ function generateTrackingId() {
 /**
  * POST /api/v1/parcels
  * Validates operational origin hub, computes server-side charge,
- * generates a unique trackingId, and creates the parcel.
+ * assigns an available delivery agent if unspecified, and emits parcel-booked.
  */
 async function createParcel(req, res, next) {
   try {
@@ -50,16 +50,27 @@ async function createParcel(req, res, next) {
     // Ignore any client-sent charge; compute strictly on the server
     const charge = computeCharge(weightKg, serviceType);
 
-    const parcel = await Parcel.create({
+    // Assign a default delivery agent if available so agents immediately see incoming bookings
+    const defaultAgent = await Customer.findOne({ role: 'agent' })
+      .sort({ createdAt: 1 })
+      .select('_id')
+      .lean();
+
+    const created = await Parcel.create({
       trackingId: generateTrackingId(),
       customerId: req.user.id,
       originHubId: hub._id,
+      assignedAgentId: defaultAgent ? defaultAgent._id : null,
       destinationCity: destinationCity.trim(),
       weightKg,
       serviceType,
       charge,
       status: 'booked'
     });
+
+    const parcel = await Parcel.findById(created._id)
+      .populate('originHubId', 'name city')
+      .populate('assignedAgentId', 'name email phone');
 
     const customer = await Customer.findById(req.user.id).select('email').lean();
     parcelEvents.emit('parcel-booked', {
@@ -79,14 +90,41 @@ async function createParcel(req, res, next) {
 
 /**
  * GET /api/v1/parcels/my
- * Lists parcels belonging to the authenticated customer, newest first,
- * with originHubId populated (name, city).
+ * Lists parcels belonging to the authenticated customer (or all for admin),
+ * sorted newest first, with originHubId and assignedAgentId populated.
  */
 async function getMyParcels(req, res, next) {
   try {
-    const parcels = await Parcel.find({ customerId: req.user.id })
+    const filter = req.user.role === 'admin' ? {} : { customerId: req.user.id };
+    const parcels = await Parcel.find(filter)
       .sort({ createdAt: -1 })
-      .populate('originHubId', 'name city');
+      .populate('originHubId', 'name city')
+      .populate('assignedAgentId', 'name email phone')
+      .populate('customerId', 'name email phone');
+
+    return res.status(200).json({
+      success: true,
+      parcels
+    });
+  } catch (err) {
+    return next(err);
+  }
+}
+
+/**
+ * GET /api/v1/parcels/assigned
+ * Lists ONLY parcels assigned to the logged-in agent (or all parcels for admin).
+ */
+async function getAssignedParcels(req, res, next) {
+  try {
+    const filter =
+      req.user.role === 'admin' ? {} : { assignedAgentId: req.user.id };
+
+    const parcels = await Parcel.find(filter)
+      .sort({ createdAt: -1 })
+      .populate('originHubId', 'name city')
+      .populate('customerId', 'name email phone')
+      .populate('assignedAgentId', 'name email phone');
 
     return res.status(200).json({
       success: true,
@@ -99,7 +137,7 @@ async function getMyParcels(req, res, next) {
 
 /**
  * PATCH /api/v1/parcels/:id/cancel
- * Cancels a parcel only if owned by req.user.id and currently in 'booked' status.
+ * Cancels a parcel only if owned by req.user.id (or admin) and currently 'booked'.
  */
 async function cancelParcel(req, res, next) {
   try {
@@ -111,7 +149,10 @@ async function cancelParcel(req, res, next) {
       });
     }
 
-    if (parcel.customerId.toString() !== req.user.id) {
+    if (
+      parcel.customerId.toString() !== req.user.id &&
+      req.user.role !== 'admin'
+    ) {
       return res.status(403).json({
         success: false,
         message: 'Forbidden: you can only cancel your own parcel'
@@ -128,9 +169,14 @@ async function cancelParcel(req, res, next) {
     parcel.status = 'cancelled';
     await parcel.save();
 
+    const populated = await Parcel.findById(parcel._id)
+      .populate('originHubId', 'name city')
+      .populate('assignedAgentId', 'name email phone')
+      .populate('customerId', 'name email phone');
+
     return res.status(200).json({
       success: true,
-      parcel
+      parcel: populated
     });
   } catch (err) {
     return next(err);
@@ -149,6 +195,17 @@ async function advanceParcelStatus(req, res, next) {
       return res.status(404).json({
         success: false,
         message: 'Parcel not found'
+      });
+    }
+
+    if (
+      req.user.role === 'agent' &&
+      parcel.assignedAgentId &&
+      parcel.assignedAgentId.toString() !== req.user.id
+    ) {
+      return res.status(403).json({
+        success: false,
+        message: 'Forbidden: this parcel is assigned to another delivery agent'
       });
     }
 
@@ -174,9 +231,14 @@ async function advanceParcelStatus(req, res, next) {
     parcel.status = expectedNextStatus;
     await parcel.save();
 
+    const populated = await Parcel.findById(parcel._id)
+      .populate('originHubId', 'name city')
+      .populate('assignedAgentId', 'name email phone')
+      .populate('customerId', 'name email phone');
+
     return res.status(200).json({
       success: true,
-      parcel
+      parcel: populated
     });
   } catch (err) {
     return next(err);
@@ -186,6 +248,7 @@ async function advanceParcelStatus(req, res, next) {
 module.exports = {
   createParcel,
   getMyParcels,
+  getAssignedParcels,
   cancelParcel,
   advanceParcelStatus
 };

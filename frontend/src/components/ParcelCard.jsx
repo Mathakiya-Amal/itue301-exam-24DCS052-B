@@ -13,7 +13,9 @@ export default function ParcelCard({
   serviceType,
   status,
   charge,
-  onCancel
+  onCancel,
+  originHub,
+  assignedAgent
 }) {
   const badgeStyle = STATUS_STYLES[status] || STATUS_STYLES.cancelled;
 
@@ -49,18 +51,36 @@ export default function ParcelCard({
         </div>
         <div>
           <dt>Charge</dt>
-          <dd>₹{charge}</dd>
+          <dd className="price-text">₹{charge}</dd>
         </div>
+        {originHub && (
+          <div>
+            <dt>Origin Hub</dt>
+            <dd>{originHub}</dd>
+          </div>
+        )}
+        {assignedAgent !== undefined && (
+          <div>
+            <dt>Assigned Agent</dt>
+            <dd>
+              {assignedAgent ? (
+                <span className="agent-chip">{assignedAgent}</span>
+              ) : (
+                <span className="muted-inline">Unassigned</span>
+              )}
+            </dd>
+          </div>
+        )}
       </dl>
 
       {status === 'booked' && typeof onCancel === 'function' && (
         <div className="parcel-card__actions">
           <button
             type="button"
-            className="btn btn-danger"
+            className="btn btn-danger btn-sm"
             onClick={() => onCancel(trackingId)}
           >
-            Cancel
+            Cancel Parcel
           </button>
         </div>
       )}

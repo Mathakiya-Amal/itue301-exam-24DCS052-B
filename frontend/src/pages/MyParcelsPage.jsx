@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import ParcelCard from '../components/ParcelCard.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
 import { apiFetch } from '../utils/api.js';
@@ -106,29 +106,62 @@ export default function MyParcelsPage() {
       ? parcels
       : parcels.filter((parcel) => parcel.status === statusFilter);
 
+  const bookedCount = parcels.filter((p) => p.status === 'booked').length;
+  const activeCount = parcels.filter(
+    (p) => p.status === 'in-transit' || p.status === 'out-for-delivery'
+  ).length;
+  const deliveredCount = parcels.filter((p) => p.status === 'delivered').length;
+
   return (
     <section className="page-container">
       <div className="page-header">
         <div>
+          <div className="section-tag">Customer Shipments</div>
           <h1>My Parcels</h1>
-          <p className="muted">Track your booked parcels and manage pending shipments.</p>
+          <p className="muted">Track your booked parcels, assigned delivery agents, and shipment progress.</p>
         </div>
 
-        <label className="filter-control">
-          <span>Filter by Status</span>
-          <select
-            value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
-            aria-label="Filter parcels by status"
-          >
-            {STATUS_OPTIONS.map((status) => (
-              <option key={status} value={status}>
-                {status}
-              </option>
-            ))}
-          </select>
-        </label>
+        <div className="header-actions">
+          <label className="filter-control">
+            <span>Filter by Status</span>
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              aria-label="Filter parcels by status"
+            >
+              {STATUS_OPTIONS.map((status) => (
+                <option key={status} value={status}>
+                  {status}
+                </option>
+              ))}
+            </select>
+          </label>
+          <Link to="/book" className="btn btn-primary">
+            + Book Parcel
+          </Link>
+        </div>
       </div>
+
+      {!loading && !error && (
+        <div className="stats-grid stats-grid--4">
+          <div className="stat-card">
+            <span className="stat-card__label">Total Parcels</span>
+            <strong className="stat-card__value">{parcels.length}</strong>
+          </div>
+          <div className="stat-card">
+            <span className="stat-card__label">Booked</span>
+            <strong className="stat-card__value stat-card__value--blue">{bookedCount}</strong>
+          </div>
+          <div className="stat-card">
+            <span className="stat-card__label">In Transit / OFD</span>
+            <strong className="stat-card__value stat-card__value--orange">{activeCount}</strong>
+          </div>
+          <div className="stat-card">
+            <span className="stat-card__label">Delivered</span>
+            <strong className="stat-card__value stat-card__value--green">{deliveredCount}</strong>
+          </div>
+        </div>
+      )}
 
       {actionError && <p className="alert alert-error">{actionError}</p>}
 
@@ -155,6 +188,12 @@ export default function MyParcelsPage() {
               serviceType={parcel.serviceType}
               status={parcel.status}
               charge={parcel.charge}
+              originHub={
+                parcel.originHubId?.name
+                  ? `${parcel.originHubId.name} (${parcel.originHubId.city})`
+                  : undefined
+              }
+              assignedAgent={parcel.assignedAgentId?.name || null}
               onCancel={handleCancel}
             />
           ))}

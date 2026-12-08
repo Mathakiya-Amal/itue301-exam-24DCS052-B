@@ -28,8 +28,9 @@ MongoDB database `swiftparcel` contains the three collections (`customers`, `hub
 | Role | Email | Password |
 | --- | --- | --- |
 | `customer` | `customer@swiftparcel.com` | `Customer@123` |
-| `agent` | `agent@swiftparcel.com` | `Agent@123` |
-| `admin` | `admin@swiftparcel.com` | `Admin@123` |
+| `agent` (Agent 1 — Riya Shah) | `agent@swiftparcel.com` | `Agent@123` |
+| `agent` (Agent 2 — Karan Verma) | `agent2@swiftparcel.com` | `Agent@123` |
+| `admin` (Admin — Vikram Mehta) | `admin@swiftparcel.com` | `Admin@123` |
 
 ### 3. Frontend Setup
 ```bash
@@ -46,9 +47,9 @@ npm run dev
 | Build State | Main JS Bundle | Gzip Size | Separate `AgentPanel` Chunk |
 | --- | --- | --- | --- |
 | Before lazy loading (Task 1 eager import, 40 modules) | `dist/assets/index-CO4eVAya.js` (`174.55 kB`) | `56.70 kB` | None (bundled in main chunk) |
-| After lazy loading (`React.lazy` + `Suspense` + API client, 42 modules) | `dist/assets/index-DzfXmnXR.js` (`179.26 kB`) | `58.32 kB` | `dist/assets/AgentPanel-CMuWi671.js` (`0.62 kB`, gzip `0.37 kB`) |
+| After lazy loading (`React.lazy` + `Suspense`, 43 modules) | `dist/assets/index-Cx0Zy0Fs.js` (`199.95 kB`) | `62.34 kB` | `dist/assets/AgentPanel-7jXfv3_i.js` (`7.15 kB`, gzip `2.38 kB`) |
 
-> Note: Wrapping `AgentPanel` in `React.lazy(() => import('./pages/AgentPanel.jsx'))` and `<Suspense>` splits `AgentPanel` out into its own `AgentPanel-CMuWi671.js` chunk so customer routes (`/`, `/book`, `/my-parcels`) do not download agent UI code until `/agent` is navigated to.
+> Note: Wrapping `AgentPanel` in `React.lazy(() => import('./pages/AgentPanel.jsx'))` and `<Suspense>` splits `AgentPanel` out into its own `AgentPanel-7jXfv3_i.js` chunk so customer routes (`/`, `/book`, `/my-parcels`) do not download agent UI code until `/agent` is navigated to.
 
 ### Task 3: Richardson Maturity Model Level
 

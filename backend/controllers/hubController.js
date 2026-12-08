@@ -59,4 +59,4 @@ async function toggleHubOperational(req, res, next) {
   }
 }
 
-module.exports = { getHubs, toggleHubOperational };
+module.exports = { getHubs, toggleHubOperational, hubCache, HUBS_CACHE_KEY };

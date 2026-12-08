@@ -18,6 +18,11 @@ const parcelSchema = new mongoose.Schema(
       ref: 'Hub',
       required: [true, 'Origin hub ID is required']
     },
+    assignedAgentId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Customer',
+      default: null
+    },
     destinationCity: {
       type: String,
       required: [true, 'Destination city is required'],
